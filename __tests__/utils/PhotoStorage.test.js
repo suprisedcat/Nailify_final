@@ -40,12 +40,21 @@ describe('PhotoStorage Utility Tests', () => {
     AsyncStorage.getItem.mockResolvedValue(JSON.stringify([{ id: '1', uri: 'old.jpg', title: 'Old' }]));
     AsyncStorage.setItem.mockResolvedValue(true);
 
-    const success = await PhotoStorage.savePhoto({ uri: 'new.jpg', title: 'Sunset' });
+    const success = await PhotoStorage.savePhoto({
+      uri: 'new.jpg',
+      title: 'Sunset',
+      author: 'Bobby',
+      description: 'Custom design',
+    });
 
     expect(success).toBe(true);
     expect(AsyncStorage.setItem).toHaveBeenCalledWith(
       '@photos',
       expect.stringContaining('new.jpg')
+    );
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      '@photos',
+      expect.stringContaining('Bobby')
     );
   });
 
@@ -117,6 +126,41 @@ describe('PhotoStorage Utility Tests', () => {
       '@albums',
       JSON.stringify([{ id: '2', name: 'Art', photoCount: 2 }])
     );
+  });
+
+  it('updates album fields and repairs duplicate album IDs', async () => {
+    AsyncStorage.getItem.mockResolvedValue(
+      JSON.stringify([
+        { id: 'dup', name: 'First' },
+        { id: 'dup', name: 'Second' },
+      ])
+    );
+    AsyncStorage.setItem.mockResolvedValue(true);
+
+    const albums = await PhotoStorage.getAlbums();
+    expect(albums[0].id).not.toBe(albums[1].id);
+
+    AsyncStorage.getItem.mockResolvedValue(JSON.stringify([{ id: 'a1', name: 'Old', isPrivate: false }]));
+    const updated = await PhotoStorage.updateAlbum('a1', { isPrivate: true });
+    expect(updated.isPrivate).toBe(true);
+  });
+
+  it('seeds Olivia portfolio works once and skips when already seeded', async () => {
+    AsyncStorage.getItem
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(JSON.stringify([{ id: 'old', name: 'snoopy' }]));
+    AsyncStorage.setItem.mockResolvedValue(true);
+
+    const result = await PhotoStorage.seedOliviaPortfolio([
+      { id: 'olivia-1', name: 'Navy & Gold Stars', isPrivate: true },
+    ]);
+    expect(result).toBe(true);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('@olivia_seeded_v2', 'true');
+
+    // Subsequent call when already seeded skips write
+    AsyncStorage.getItem.mockResolvedValueOnce('true');
+    const second = await PhotoStorage.seedOliviaPortfolio([]);
+    expect(second).toBe(true);
   });
 
   // Finished test (reference): clearing removes both keys

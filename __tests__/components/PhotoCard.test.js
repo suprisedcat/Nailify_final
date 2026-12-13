@@ -1,13 +1,16 @@
 import React from 'react';
+import { Image } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import PhotoCard from '../../components/PhotoCard';
 
 describe('PhotoCard Component Tests', () => {
-  it('renders photo and title correctly', () => {
-    const mockPhoto = { id: '1', uri: 'https://test.com/photo.jpg', title: 'Sunset Beach' };
-    const { getByText } = render(<PhotoCard photo={mockPhoto} onPress={jest.fn()} />);
+  it('renders photo and title correctly without person emoji', () => {
+    const mockPhoto = { id: '1', uri: 'https://test.com/photo.jpg', title: 'Sunset Beach', author: 'Bobby' };
+    const { getByText, queryByText } = render(<PhotoCard photo={mockPhoto} onPress={jest.fn()} />);
 
     expect(getByText('Sunset Beach')).toBeTruthy();
+    expect(getByText('Bobby')).toBeTruthy();
+    expect(queryByText('👤')).toBeNull();
   });
 
   it('triggers onPress with photo when tapped', () => {
@@ -30,28 +33,32 @@ describe('PhotoCard Component Tests', () => {
     expect(toJSON()).toBeNull();
   });
 
-  it('toggles like heart state and increments like count', () => {
+  it('toggles pink like button text and increments like count', () => {
     const mockPhoto = { id: '2', uri: 'https://test.com/nails.jpg', title: 'Chrome Nails', likes: 10 };
-    const { getByLabelText, getByText } = render(<PhotoCard item={mockPhoto} />);
+    const { getByLabelText, getByText, queryByText } = render(<PhotoCard item={mockPhoto} />);
 
     const likeBtn = getByLabelText(/Like button/i);
-    expect(likeBtn).toBeTruthy();
+    expect(getByText('like 10')).toBeTruthy();
+    expect(queryByText('🖤')).toBeNull();
 
     fireEvent.press(likeBtn);
-    expect(getByText('❤️')).toBeTruthy();
+    expect(getByText('liked 11')).toBeTruthy();
+    expect(queryByText('❤️')).toBeNull();
 
     // Press again to unlike
     fireEvent.press(likeBtn);
-    expect(getByText('🖤')).toBeTruthy();
+    expect(getByText('like 10')).toBeTruthy();
   });
 
-  it('handles comment button press', () => {
-    const mockPhoto = { id: '3', uri: 'https://test.com/stripes.jpg', title: 'Stripes' };
+  it('handles pink comment button press without emoji', () => {
+    const mockPhoto = { id: '3', uri: 'https://test.com/stripes.jpg', title: 'Stripes', comments: 5 };
     const mockCommentPress = jest.fn();
-    const { getByLabelText } = render(
+    const { getByLabelText, getByText, queryByText } = render(
       <PhotoCard item={mockPhoto} onCommentPress={mockCommentPress} />
     );
 
+    expect(getByText('comment 5')).toBeTruthy();
+    expect(queryByText('💬')).toBeNull();
     fireEvent.press(getByLabelText('Add comment'));
     expect(mockCommentPress).toHaveBeenCalledWith(mockPhoto);
   });
@@ -67,18 +74,21 @@ describe('PhotoCard Component Tests', () => {
     expect(mockAuthorPress).toHaveBeenCalledWith(mockPhoto);
   });
 
-  it('randomizes description on tap', () => {
+  it('keeps description static when pressed', () => {
     const mockPhoto = { id: '5', uri: 'https://test.com/glitter.jpg', description: 'Original text' };
-    const { getByLabelText } = render(<PhotoCard item={mockPhoto} />);
+    const { getByText } = render(<PhotoCard item={mockPhoto} />);
 
-    const descBtn = getByLabelText('Shuffle description');
-    fireEvent.press(descBtn);
+    const descNode = getByText('Original text');
+    fireEvent.press(descNode);
+    expect(getByText('Original text')).toBeTruthy();
   });
 
-  it('renders dark digital violet palette styling correctly', () => {
-    const mockPhoto = { id: '6', uri: 'https://test.com/violet.jpg', title: 'Violet Art' };
-    // index 3 is digital violet #8A2BE2
-    const { getByText } = render(<PhotoCard item={mockPhoto} index={3} />);
-    expect(getByText('Violet Art')).toBeTruthy();
+  it('fits frameless image edge-to-edge on load', () => {
+    const mockPhoto = { id: '6', uri: 'https://test.com/portrait.jpg', title: 'Portrait Nails' };
+    const { UNSAFE_getByType } = render(<PhotoCard item={mockPhoto} index={1} />);
+
+    const img = UNSAFE_getByType(Image);
+    fireEvent(img, 'load', { nativeEvent: { source: { width: 800, height: 1000 } } });
+    expect(img.props.resizeMode).toBe('cover');
   });
 });

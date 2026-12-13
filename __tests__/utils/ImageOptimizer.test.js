@@ -79,6 +79,33 @@ describe('ImageOptimizer Utility Tests', () => {
     expect(results).toEqual(['opt_img1.jpg', 'opt_img2.jpg']);
   });
 
+  it('optimizes image with high quality settings', async () => {
+    ImageManipulator.manipulateAsync.mockResolvedValue({
+      uri: 'file://hq.jpg',
+    });
+
+    const result = await ImageOptimizer.optimizeHighQuality('file://orig.jpg');
+    expect(result).toBe('file://hq.jpg');
+    expect(ImageManipulator.manipulateAsync).toHaveBeenCalledWith(
+      'file://orig.jpg',
+      [{ resize: { width: 1440 } }],
+      { compress: 0.92, format: 'jpeg' }
+    );
+  });
+
+  it('returns original URI when high quality optimization fails', async () => {
+    ImageManipulator.manipulateAsync.mockRejectedValue(new Error('HQ error'));
+    const result = await ImageOptimizer.optimizeHighQuality('file://orig.jpg');
+    expect(result).toBe('file://orig.jpg');
+  });
+
+  it('picks preset fallback on non-web platforms via pickImageFromFiles', () => {
+    const onSelected = jest.fn();
+    const preset = { name: 'test.jpg', title: 'Test', uri: 'file://test.jpg' };
+    ImageOptimizer.pickImageFromFiles(onSelected, preset);
+    expect(onSelected).toHaveBeenCalledWith(preset);
+  });
+
   it('returns original URI when optimization fails', async () => {
     ImageManipulator.manipulateAsync.mockRejectedValue(new Error('Corrupt image'));
     const result = await ImageOptimizer.optimizeForList('broken.jpg');

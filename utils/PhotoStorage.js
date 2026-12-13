@@ -14,6 +14,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const STORAGE_KEY = '@photos';
 const ALBUMS_KEY = '@albums';
+const OLIVIA_SEED_KEY = '@olivia_seeded_v2';
+
+const generateUniqueId = () =>
+  `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 class PhotoStorageClass {
   /**
@@ -45,7 +49,8 @@ class PhotoStorageClass {
     try {
       const existing = await this.getPhotos();
       const newPhoto = {
-        id: photo.id || Date.now().toString(),
+        ...photo,
+        id: photo.id || generateUniqueId(),
         uri: photo.uri,
         title: photo.title || `Photo ${existing.length + 1}`,
         albumId: photo.albumId || 'default',
@@ -88,7 +93,25 @@ class PhotoStorageClass {
   async getAlbums() {
     try {
       const jsonValue = await AsyncStorage.getItem(ALBUMS_KEY);
-      return jsonValue != null ? JSON.parse(jsonValue) : [];
+      if (jsonValue == null) return [];
+      const parsed = JSON.parse(jsonValue);
+      if (!Array.isArray(parsed)) return [];
+      const seen = new Set();
+      let repaired = false;
+      const deduped = parsed.map((item, idx) => {
+        if (!item.id || seen.has(item.id)) {
+          repaired = true;
+          const uniqueId = `${item.id || Date.now()}-${idx}`;
+          seen.add(uniqueId);
+          return { ...item, id: uniqueId };
+        }
+        seen.add(item.id);
+        return item;
+      });
+      if (repaired) {
+        await AsyncStorage.setItem(ALBUMS_KEY, JSON.stringify(deduped));
+      }
+      return deduped;
     } catch (error) {
       console.error('Error loading albums:', error);
       return [];
@@ -109,9 +132,10 @@ class PhotoStorageClass {
       if (!name || name.trim() === '') return null;
       const existing = await this.getAlbums();
       const newAlbum = {
-        id: Date.now().toString(),
+        id: generateUniqueId(),
         name: name.trim(),
         photoCount: 0,
+        isPrivate: false,
         createdAt: new Date().toISOString(),
       };
       const updated = [...existing, newAlbum];
@@ -119,6 +143,31 @@ class PhotoStorageClass {
       return newAlbum;
     } catch (error) {
       console.error('Error creating album:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Update properties of an album by ID (e.g., isPrivate, name, uri, photoCount)
+   * @param {string} albumId - Album ID to update
+   * @param {object} updates - Partial fields to update
+   * @returns {Promise<object|null>} Updated album object or null
+   */
+  async updateAlbum(albumId, updates) {
+    try {
+      const existing = await this.getAlbums();
+      let updatedAlbum = null;
+      const updated = existing.map((item) => {
+        if (item.id === albumId) {
+          updatedAlbum = { ...item, ...updates };
+          return updatedAlbum;
+        }
+        return item;
+      });
+      await AsyncStorage.setItem(ALBUMS_KEY, JSON.stringify(updated));
+      return updatedAlbum;
+    } catch (error) {
+      console.error('Error updating album:', error);
       return null;
     }
   }
@@ -136,6 +185,36 @@ class PhotoStorageClass {
       return true;
     } catch (error) {
       console.error('Error deleting album:', error);
+      return false;
+    }
+  }
+
+  /**
+   * Seed Olivia Pent's initial private portfolio photos once on first launch
+   * @param {Array} works - Initial portfolio works
+   * @returns {Promise<boolean>} Success status
+   */
+  async seedOliviaPortfolio(works = []) {
+    try {
+      const alreadySeeded = await AsyncStorage.getItem(OLIVIA_SEED_KEY);
+      if (alreadySeeded === 'true') return true;
+
+      const existing = await this.getAlbums();
+      const keptUserAlbums = existing.filter(
+        (item) =>
+          item.name !== 'snoopy' &&
+          item.name !== 'spooky nails' &&
+          !(typeof item.uri === 'string' && item.uri.includes('images.unsplash.com'))
+      );
+      const existingIds = new Set(keptUserAlbums.map((a) => a.id));
+      const seededWorks = works.filter((w) => !existingIds.has(w.id));
+      const merged = [...seededWorks, ...keptUserAlbums];
+
+      await AsyncStorage.setItem(ALBUMS_KEY, JSON.stringify(merged));
+      await AsyncStorage.setItem(OLIVIA_SEED_KEY, 'true');
+      return true;
+    } catch (error) {
+      console.error('Error seeding Olivia portfolio:', error);
       return false;
     }
   }

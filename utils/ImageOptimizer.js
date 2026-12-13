@@ -15,6 +15,7 @@
  */
 
 import * as ImageManipulator from 'expo-image-manipulator';
+import { Platform } from 'react-native';
 
 class ImageOptimizerClass {
   /**
@@ -75,6 +76,29 @@ class ImageOptimizerClass {
   }
 
   /**
+   * Optimize image while preserving high visual quality (0.92 JPEG, up to 1440px)
+   *
+   * @param {string} uri - Original image URI
+   * @param {number} maxWidth - Maximum width in pixels (default: 1440)
+   * @param {number} quality - Compression quality 0-1 (default: 0.92)
+   * @returns {Promise<string>} High-quality optimized image URI
+   */
+  async optimizeHighQuality(uri, maxWidth = 1440, quality = 0.92) {
+    try {
+      const manipResult = await ImageManipulator.manipulateAsync(
+        uri,
+        [{ resize: { width: maxWidth } }],
+        { compress: quality, format: ImageManipulator.SaveFormat.JPEG }
+      );
+
+      return manipResult.uri;
+    } catch (error) {
+      console.error('High-quality optimization error:', error);
+      return uri;
+    }
+  }
+
+  /**
    * Batch optimize multiple images
    * Optimizes images in parallel for faster processing
    *
@@ -111,6 +135,43 @@ class ImageOptimizerClass {
     const totalReduction = dimensionReduction * compressionReduction;
 
     return Math.round((1 - totalReduction) * 100);
+  }
+
+  /**
+   * Pick an image file from device storage (Web file input or fallback preset)
+   *
+   * @param {Function} onSelected - Callback receiving { name, uri, title, imageSource?, aspectRatio? }
+   * @param {object} fallbackPreset - Preset object used on non-web platforms
+   */
+  pickImageFromFiles(onSelected, fallbackPreset) {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = (e) => {
+        const file = e?.target?.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const rawDataUri = reader.result;
+          if (typeof rawDataUri === 'string') {
+            const optimizedUri = await this.optimizeHighQuality(rawDataUri);
+            onSelected({
+              name: file.name,
+              title: file.name.replace(/\.[^/.]+$/, ''),
+              uri: optimizedUri || rawDataUri,
+            });
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+      input.click();
+      return;
+    }
+
+    if (fallbackPreset) {
+      onSelected(fallbackPreset);
+    }
   }
 }
 

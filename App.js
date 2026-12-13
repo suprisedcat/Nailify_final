@@ -4,7 +4,7 @@
  * Requirements:
  * - Bottom tab bar shows JUST black words in the same font as the title (Arial, all lowercase)
  * - Clean minimalist layout
- * - Tab options: home, capture, profile
+ * - Tab options: home, profile (capture section removed per request)
  */
 
 import React from 'react';
@@ -15,7 +15,6 @@ import { StatusBar } from 'expo-status-bar';
 
 // Screens
 import GalleryScreen from './screens/GalleryScreen';
-import CameraScreen from './screens/CameraScreen';
 import AlbumsScreen from './screens/AlbumsScreen';
 
 const Tab = createBottomTabNavigator();
@@ -62,24 +61,6 @@ export default function App() {
             title: 'home',
             tabBarIcon: ({ focused }) => (
               <TabWordLabel word="home" focused={focused} />
-            ),
-          }}
-        />
-        <Tab.Screen
-          name="Camera"
-          component={CameraScreen}
-          options={{
-            title: 'capture',
-            headerShown: true,
-            headerStyle: { backgroundColor: '#000000' },
-            headerTintColor: '#FFFFFF',
-            headerTitleStyle: {
-              fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
-              textTransform: 'lowercase',
-              fontWeight: '900',
-            },
-            tabBarIcon: ({ focused }) => (
-              <TabWordLabel word="capture" focused={focused} />
             ),
           }}
         />

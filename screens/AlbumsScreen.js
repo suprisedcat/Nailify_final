@@ -2,13 +2,13 @@
  * Albums Screen - "Olivia's Journal" Profile & Portfolio Screen
  *
  * Requirements:
- * - Profile section background: completely black (#000000)
- * - Only the top profile area is encadrée (framed) in a hot pink box
- * - Real social media links using Linking.openURL (Instagram, TikTok, YouTube, Pinterest, X, LinkedIn)
- * - Fleet / Delete photo immediately removes photo from album and storage
- * - "+ New Album": asks to look in "Files" or in "Images", lets user select items, and adds them into album
- * - Options to fleet or edit photo when clicked
- * - Font: Arial, lowercase minimalist styling
+ * - Light pink background with pure white bubbles
+ * - Smaller, crisp portfolio image cards in responsive Pinterest columns
+ * - Word-only social media links (Instagram, Snapchat, TikTok, YouTube, Pinterest)
+ * - Simplified "+ New Album" modal with two choices: "Look in Files" and Visibility ("Public Feed" / "Private Feed")
+ * - Private items show a 🔒 lock in the corner and stay off the public feed
+ * - Public items appear on the Nailify feed
+ * - Deleting an item deletes only that one image from profile and feed
  */
 
 import React, { useState, useEffect, useCallback, memo } from 'react';
@@ -22,121 +22,173 @@ import {
   Modal,
   TextInput,
   Alert,
-  Dimensions,
+  useWindowDimensions,
   Platform,
   ScrollView,
   Linking,
 } from 'react-native';
 import { PhotoStorage } from '../utils/PhotoStorage';
+import { ImageOptimizer } from '../utils/ImageOptimizer';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const GRID_ITEM_SIZE = (SCREEN_WIDTH - 48) / 2;
+// Local bundled images for Olivia Pent's 6 nail art sets (private by default, not on feed yet)
+export const LOCAL_OLIVIA_ASSETS = {
+  'olivia-navy-stars-1': require('../assets/feed/navy-gold-stars.jpg'),
+  'olivia-retro-tips-2': require('../assets/feed/retro-dot-stripe-tips.jpg'),
+  'olivia-dainty-florals-3': require('../assets/feed/dainty-blue-florals.jpg'),
+  'olivia-puppy-dango-4': require('../assets/feed/3d-puppy-dango.jpg'),
+  'olivia-starry-stripes-5': require('../assets/feed/starry-pop-stripes.jpg'),
+  'olivia-primary-dots-6': require('../assets/feed/primary-pop-dots.jpg'),
+  'asset://navy-gold-stars': require('../assets/feed/navy-gold-stars.jpg'),
+  'asset://retro-dot-stripe-tips': require('../assets/feed/retro-dot-stripe-tips.jpg'),
+  'asset://dainty-blue-florals': require('../assets/feed/dainty-blue-florals.jpg'),
+  'asset://3d-puppy-dango': require('../assets/feed/3d-puppy-dango.jpg'),
+  'asset://starry-pop-stripes': require('../assets/feed/starry-pop-stripes.jpg'),
+  'asset://primary-pop-dots': require('../assets/feed/primary-pop-dots.jpg'),
+};
 
-// Default starter portfolio works for Olivia from Figma
+// Olivia Pent's initial portfolio works (kept private on her profile, off feed until published)
 export const DEFAULT_OLIVIA_WORKS = [
   {
-    id: 'snoopy-1',
-    name: 'snoopy',
-    title: 'snoopy',
-    uri: 'https://images.unsplash.com/photo-1519014816548-bf5fe059798b?w=500&q=80',
+    id: 'olivia-navy-stars-1',
+    name: 'Navy & Gold Stars',
+    title: 'Navy & Gold Stars',
+    uri: 'asset://navy-gold-stars',
     photoCount: 1,
+    isPrivate: true,
+    aspectRatio: 1.3333,
   },
   {
-    id: 'spooky-2',
-    name: 'spooky nails',
-    title: 'spooky nails',
-    uri: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=500&q=80',
+    id: 'olivia-retro-tips-2',
+    name: 'Retro Dot & Stripe Tips',
+    title: 'Retro Dot & Stripe Tips',
+    uri: 'asset://retro-dot-stripe-tips',
     photoCount: 1,
+    isPrivate: true,
+    aspectRatio: 0.75,
+  },
+  {
+    id: 'olivia-dainty-florals-3',
+    name: 'Dainty Blue Florals',
+    title: 'Dainty Blue Florals',
+    uri: 'asset://dainty-blue-florals',
+    photoCount: 1,
+    isPrivate: true,
+    aspectRatio: 0.75,
+  },
+  {
+    id: 'olivia-puppy-dango-4',
+    name: '3D Puppy & Dango Charms',
+    title: '3D Puppy & Dango Charms',
+    uri: 'asset://3d-puppy-dango',
+    photoCount: 1,
+    isPrivate: true,
+    aspectRatio: 0.75,
+  },
+  {
+    id: 'olivia-starry-stripes-5',
+    name: 'Starry Pop Stripes',
+    title: 'Starry Pop Stripes',
+    uri: 'asset://starry-pop-stripes',
+    photoCount: 1,
+    isPrivate: true,
+    aspectRatio: 0.75,
+  },
+  {
+    id: 'olivia-primary-dots-6',
+    name: 'Primary Pop Dots',
+    title: 'Primary Pop Dots',
+    uri: 'asset://primary-pop-dots',
+    photoCount: 1,
+    isPrivate: true,
+    aspectRatio: 0.95,
   },
 ];
 
-// Mock device storage files for "+ New Album" (Look in Files)
+// Device storage sample presets (used when native/non-web tests pick from files)
 export const SAMPLE_STORAGE_FILES = [
   {
     id: 'file-1',
-    name: 'nail_art_pastel.png',
-    title: 'pastel clouds',
-    size: '2.4 MB',
-    uri: 'https://images.unsplash.com/photo-1519014816548-bf5fe059798b?w=500&q=80',
+    name: 'navy_gold_stars.jpg',
+    title: 'Navy & Gold Stars',
+    uri: 'asset://navy-gold-stars',
   },
   {
     id: 'file-2',
-    name: 'disco_french_render.jpg',
-    title: 'disco french tip',
-    size: '1.8 MB',
-    uri: 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=500&q=80',
-  },
-  {
-    id: 'file-3',
-    name: 'client_lookbook_4k.png',
-    title: 'celestial chrome',
-    size: '3.1 MB',
-    uri: 'https://images.unsplash.com/photo-1632345031435-8727f6897d53?w=500&q=80',
-  },
-  {
-    id: 'file-4',
-    name: 'summer_glitter_art.jpeg',
-    title: 'neon aura',
-    size: '1.5 MB',
-    uri: 'https://images.unsplash.com/photo-1604654894610-df63bc536371?w=500&q=80',
+    name: 'primary_pop_dots.jpg',
+    title: 'Primary Pop Dots',
+    uri: 'asset://primary-pop-dots',
   },
 ];
 
-// Real social media destinations for Olivia
+// Real social media destinations for Olivia (word links: Instagram, Snapchat, etc.)
 export const OLIVIA_SOCIAL_LINKS = [
   {
     platform: 'Instagram',
-    icon: '📷',
+    label: 'Instagram',
     url: 'https://www.instagram.com/nailsbyolivia',
   },
   {
+    platform: 'Snapchat',
+    label: 'Snapchat',
+    url: 'https://www.snapchat.com/add/nailsbyolivia',
+  },
+  {
     platform: 'TikTok',
-    icon: '🎵',
+    label: 'TikTok',
     url: 'https://www.tiktok.com/@nailsbyolivia',
   },
   {
     platform: 'YouTube',
-    icon: '▶️',
+    label: 'YouTube',
     url: 'https://www.youtube.com/@nailsbyolivia',
   },
   {
     platform: 'Pinterest',
-    icon: '📌',
+    label: 'Pinterest',
     url: 'https://www.pinterest.com/nailsbyolivia',
-  },
-  {
-    platform: 'X (Twitter)',
-    icon: '𝕏',
-    url: 'https://x.com/nailsbyolivia',
-  },
-  {
-    platform: 'LinkedIn',
-    icon: '💼',
-    url: 'https://www.linkedin.com',
   },
 ];
 
-export const AlbumCard = memo(({ item, onPress }) => {
+export const AlbumCard = memo(({ item, onPress, cardWidthPct, imageHeight }) => {
+  const imageSource =
+    item.imageSource ||
+    LOCAL_OLIVIA_ASSETS[item.id] ||
+    LOCAL_OLIVIA_ASSETS[item.uri] ||
+    (typeof item.uri === 'string' ? { uri: item.uri } : item.uri) ||
+    LOCAL_OLIVIA_ASSETS['olivia-navy-stars-1'];
+
   return (
     <TouchableOpacity
-      style={styles.gridCard}
+      style={[styles.gridCard, cardWidthPct ? { width: cardWidthPct } : null]}
       onPress={() => onPress(item)}
       activeOpacity={0.8}
       accessible={true}
       accessibilityRole="button"
       accessibilityLabel={`Nail art titled ${item.name || item.title}, containing ${item.photoCount || 1} photos`}
-      accessibilityHint="Double tap to edit or fleet photo"
+      accessibilityHint="Double tap to edit, change privacy, or delete photo"
     >
-      <View style={styles.gridImageWrapper}>
+      <View
+        style={[
+          styles.gridImageWrapper,
+          imageHeight ? { height: imageHeight } : null,
+        ]}
+      >
         <Image
-          source={{
-            uri:
-              item.uri ||
-              'https://images.unsplash.com/photo-1519014816548-bf5fe059798b?w=500&q=80',
-          }}
+          source={imageSource}
           style={styles.gridImage}
           resizeMode="cover"
+          resizeMethod="resize"
+          fadeDuration={0}
         />
+        {item.isPrivate ? (
+          <View
+            style={styles.privateLockBadge}
+            accessible={true}
+            accessibilityLabel="Private photo"
+          >
+            <Text style={styles.privateLockIcon}>🔒</Text>
+          </View>
+        ) : null}
       </View>
       <Text style={styles.gridCaption} numberOfLines={1}>
         {item.name || item.title || 'Untitled'}
@@ -153,31 +205,42 @@ export const AlbumCard = memo(({ item, onPress }) => {
 AlbumCard.displayName = 'AlbumCard';
 
 export default function AlbumsScreen({ navigation }) {
+  const { width: windowWidth } = useWindowDimensions();
+  // Compact multi-column sizing for profile works
+  const numColumns =
+    windowWidth >= 1200 ? 5 : windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
+  const cardWidthPct =
+    numColumns === 5
+      ? '18.6%'
+      : numColumns === 4
+      ? '23.6%'
+      : numColumns === 3
+      ? '31.8%'
+      : '48.2%';
+  const compactImageHeight = numColumns >= 4 ? 155 : 145;
+
   const [albums, setAlbums] = useState([]);
-  const [availablePhotos, setAvailablePhotos] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [newAlbumName, setNewAlbumName] = useState('');
-  const [selectedPhotoIds, setSelectedPhotoIds] = useState([]);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [newIsPrivate, setNewIsPrivate] = useState(false); // false = Public Feed, true = Private Feed
 
-  // Source selection in album creation: 'images' or 'files'
-  const [sourceMode, setSourceMode] = useState('images'); // 'images' | 'files'
-
-  // Detail / Manage Photo Modal State (Edit or Fleet)
+  // Manage Photo Modal State (Privacy, Edit, Delete)
   const [managedItem, setManagedItem] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editTitle, setEditTitle] = useState('');
 
-  // Load albums and photos from storage
+  // Load albums from storage (seeding Olivia's 6 private works on first launch)
   const loadAlbumsAndPhotos = useCallback(async () => {
     try {
-      const storedAlbums = typeof PhotoStorage.getAlbums === 'function'
-        ? await PhotoStorage.getAlbums()
-        : [];
+      if (typeof PhotoStorage.seedOliviaPortfolio === 'function') {
+        await PhotoStorage.seedOliviaPortfolio(DEFAULT_OLIVIA_WORKS);
+      }
+      const storedAlbums =
+        typeof PhotoStorage.getAlbums === 'function'
+          ? await PhotoStorage.getAlbums()
+          : [];
       setAlbums(storedAlbums || []);
-      const storedPhotos = typeof PhotoStorage.getPhotos === 'function'
-        ? await PhotoStorage.getPhotos()
-        : [];
-      setAvailablePhotos(storedPhotos || []);
     } catch (e) {
       console.error(e);
     }
@@ -194,24 +257,21 @@ export default function AlbumsScreen({ navigation }) {
     };
   }, [navigation, loadAlbumsAndPhotos]);
 
-  // Seed default Olivia works if empty
-  const handleLoadSampleWorks = async () => {
-    for (const work of DEFAULT_OLIVIA_WORKS) {
-      await PhotoStorage.createAlbum(work.name);
-    }
-    await loadAlbumsAndPhotos();
-  };
-
-  // Toggle selection of photo when building album
-  const togglePhotoSelection = (photoId) => {
-    setSelectedPhotoIds((prev) =>
-      prev.includes(photoId)
-        ? prev.filter((id) => id !== photoId)
-        : [...prev, photoId]
+  // Choice 1: Look in Files (shared high-quality picker helper)
+  const handleLookInFiles = useCallback(() => {
+    const preset = SAMPLE_STORAGE_FILES[0];
+    ImageOptimizer.pickImageFromFiles(
+      (picked) => {
+        setSelectedFile({ name: picked.name, uri: picked.uri });
+        if (!newAlbumName.trim()) {
+          setNewAlbumName(picked.title);
+        }
+      },
+      { name: preset.name, title: preset.title, uri: preset.uri }
     );
-  };
+  }, [newAlbumName]);
 
-  // Create album handler (TODO 2e)
+  // Create album handler (TODO 2e) with Public/Private Feed option
   const handleCreateAlbum = async () => {
     const trimmed = newAlbumName.trim();
     if (!trimmed) {
@@ -221,28 +281,92 @@ export default function AlbumsScreen({ navigation }) {
 
     const created = await PhotoStorage.createAlbum(trimmed);
     if (created) {
-      // If user selected photos, associate them with album count
-      if (selectedPhotoIds.length > 0) {
-        created.photoCount = selectedPhotoIds.length;
+      const chosenUri = selectedFile?.uri || DEFAULT_OLIVIA_WORKS[0].uri;
+      const feedPhotoId = `profile-${created.id}`;
+
+      if (typeof PhotoStorage.updateAlbum === 'function') {
+        await PhotoStorage.updateAlbum(created.id, {
+          photoCount: 1,
+          isPrivate: newIsPrivate,
+          uri: chosenUri,
+          feedPhotoId,
+        });
       }
+
+      if (!newIsPrivate && typeof PhotoStorage.savePhoto === 'function') {
+        await PhotoStorage.savePhoto({
+          id: feedPhotoId,
+          uri: chosenUri,
+          title: trimmed,
+          author: 'Olivia Pent',
+          description: 'Shared from Olivia’s Journal.',
+          albumId: created.id,
+          likes: 1,
+          comments: 0,
+        });
+      }
+
       setNewAlbumName('');
-      setSelectedPhotoIds([]);
+      setSelectedFile(null);
+      setNewIsPrivate(false);
       setModalVisible(false);
       await loadAlbumsAndPhotos();
     }
   };
 
-  // Click on a photo item -> Opens option to Edit or Fleet (Delete)
+  // Click on an album card -> Manage (Public/Private, Edit, Delete)
   const handleAlbumPress = useCallback((item) => {
     setManagedItem(item);
     setEditTitle(item.name || item.title || '');
     setIsEditing(false);
   }, []);
 
-  // Fleet (Delete) Photo handler - Removes immediately from album and storage
+  // Toggle Public Feed / Private Feed for an existing profile item
+  const handleTogglePrivacy = async () => {
+    if (!managedItem) return;
+    const nextPrivate = !managedItem.isPrivate;
+    const feedPhotoId = managedItem.feedPhotoId || `profile-${managedItem.id}`;
+
+    if (typeof PhotoStorage.updateAlbum === 'function') {
+      await PhotoStorage.updateAlbum(managedItem.id, {
+        isPrivate: nextPrivate,
+        feedPhotoId,
+      });
+    }
+
+    if (nextPrivate) {
+      if (typeof PhotoStorage.deletePhoto === 'function') {
+        await PhotoStorage.deletePhoto(feedPhotoId);
+      }
+    } else if (typeof PhotoStorage.savePhoto === 'function') {
+      await PhotoStorage.savePhoto({
+        id: feedPhotoId,
+        uri: managedItem.uri || DEFAULT_OLIVIA_WORKS[0].uri,
+        title: managedItem.name || managedItem.title || 'Olivia Nail Design',
+        author: 'Olivia Pent',
+        description: 'Shared from Olivia’s Journal.',
+        aspectRatio: managedItem.aspectRatio,
+        albumId: managedItem.id,
+        likes: 1,
+        comments: 0,
+      });
+    }
+
+    setAlbums((prev) =>
+      prev.map((a) =>
+        a.id === managedItem.id ? { ...a, isPrivate: nextPrivate, feedPhotoId } : a
+      )
+    );
+    setManagedItem((prev) =>
+      prev ? { ...prev, isPrivate: nextPrivate, feedPhotoId } : null
+    );
+  };
+
+  // Delete ONLY the single selected item
   const handleFleetPhoto = async () => {
     if (!managedItem) return;
     const targetId = managedItem.id;
+    const feedPhotoId = managedItem.feedPhotoId;
     const targetTitle = managedItem.name || managedItem.title || 'Photo';
 
     const doDelete = async () => {
@@ -253,24 +377,28 @@ export default function AlbumsScreen({ navigation }) {
         if (targetId && typeof PhotoStorage.deletePhoto === 'function') {
           await PhotoStorage.deletePhoto(targetId);
         }
+        if (
+          feedPhotoId &&
+          feedPhotoId !== targetId &&
+          typeof PhotoStorage.deletePhoto === 'function'
+        ) {
+          await PhotoStorage.deletePhoto(feedPhotoId);
+        }
       } catch (err) {
         console.error('Delete photo error:', err);
       }
-      // Remove from album list and photo list immediately
       setAlbums((prev) => prev.filter((a) => a.id !== targetId));
-      setAvailablePhotos((prev) => prev.filter((p) => p.id !== targetId));
       setManagedItem(null);
     };
 
     if (Platform.OS === 'web') {
-      // In web browser, Alert.alert buttons callbacks are ignored by react-native-web
       await doDelete();
       return;
     }
 
     Alert.alert(
-      'Fleet Photo',
-      `Are you sure you want to delete "${targetTitle}" from your album?`,
+      'Delete Photo',
+      `Are you sure you want to delete "${targetTitle}" from your profile?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -283,9 +411,15 @@ export default function AlbumsScreen({ navigation }) {
   };
 
   // Save Edit handler
-  const handleSaveEdit = () => {
+  const handleSaveEdit = async () => {
     if (!managedItem || !editTitle.trim()) return;
     const newName = editTitle.trim();
+    if (typeof PhotoStorage.updateAlbum === 'function') {
+      await PhotoStorage.updateAlbum(managedItem.id, {
+        name: newName,
+        title: newName,
+      });
+    }
     setAlbums((prev) =>
       prev.map((a) =>
         a.id === managedItem.id ? { ...a, name: newName, title: newName } : a
@@ -310,31 +444,31 @@ export default function AlbumsScreen({ navigation }) {
   };
 
   const renderAlbum = useCallback(
-    ({ item }) => <AlbumCard item={item} onPress={handleAlbumPress} />,
-    [handleAlbumPress]
+    ({ item }) => (
+      <AlbumCard
+        item={item}
+        onPress={handleAlbumPress}
+        cardWidthPct={cardWidthPct}
+        imageHeight={compactImageHeight}
+      />
+    ),
+    [handleAlbumPress, cardWidthPct, compactImageHeight]
   );
 
   const keyExtractor = useCallback((item) => item.id, []);
 
-  // Header component with Olivia's profile encadrée in a hot pink box
+  // Header component with Olivia's profile in a clean white bubble
   const renderHeader = () => (
     <View style={styles.headerWrapper}>
-      {/* Top Header Title in Arial */}
       <Text style={styles.headerTitle}>Olivia’s Journal</Text>
 
-      {/* Profile area: Entire box is solid hot pink per user request */}
-      <View style={styles.solidPinkProfileBox}>
+      <View style={styles.whiteProfileBox}>
         <View style={styles.profileRow}>
-          {/* Round avatar with clean person icon */}
-          <View style={styles.avatarRound}>
-            <Image
-              source={{
-                uri: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&q=80',
-              }}
-              style={styles.avatarImg}
-              accessibilityLabel="Portrait photo of Olivia Pent"
-            />
-          </View>
+          <View
+            style={styles.avatarLightBlueCircle}
+            accessible={true}
+            accessibilityLabel="Olivia Pent light blue profile circle"
+          />
 
           <View style={styles.profileDetails}>
             <Text style={styles.profileName}>Olivia Pent</Text>
@@ -342,32 +476,30 @@ export default function AlbumsScreen({ navigation }) {
               Hello! I have a nail salon at 31st street boulevard called NailsbyOlivia
             </Text>
 
-            {/* Real social media icons row */}
             <View style={styles.socialRow}>
               {OLIVIA_SOCIAL_LINKS.map((item) => (
                 <TouchableOpacity
                   key={item.platform}
-                  style={styles.socialBtn}
+                  style={styles.socialWordBtn}
                   onPress={() => handleSocialPress(item.platform, item.url)}
                   accessible={true}
                   accessibilityRole="button"
                   accessibilityLabel={`${item.platform} profile`}
                 >
-                  <Text style={styles.socialIcon}>{item.icon}</Text>
+                  <Text style={styles.socialWordText}>{item.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           </View>
         </View>
 
-        {/* Toolbar: + New Album button */}
         <View style={styles.toolbar}>
           <TouchableOpacity
             style={styles.actionPill}
             onPress={() => {
               setNewAlbumName('');
-              setSelectedPhotoIds([]);
-              setSourceMode('images');
+              setSelectedFile(null);
+              setNewIsPrivate(false);
               setModalVisible(true);
             }}
             accessible={true}
@@ -390,26 +522,18 @@ export default function AlbumsScreen({ navigation }) {
             <Text style={styles.emptyIcon}>📁</Text>
             <Text style={styles.emptyText}>No albums yet!</Text>
             <Text style={styles.emptyHint}>
-              Create an album or load sample works into Olivia’s portfolio.
+              Tap + New Album above to add nail photos to Olivia’s profile.
             </Text>
-            <TouchableOpacity
-              style={styles.loadSampleBtn}
-              onPress={handleLoadSampleWorks}
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel="Load sample portfolio works"
-            >
-              <Text style={styles.loadSampleBtnText}>Load Figma Portfolio Works</Text>
-            </TouchableOpacity>
           </View>
         </View>
       ) : (
         <FlatList
+          key={`profile-grid-${numColumns}`}
           ListHeaderComponent={renderHeader}
           data={albums}
           renderItem={renderAlbum}
           keyExtractor={keyExtractor}
-          numColumns={2}
+          numColumns={numColumns}
           contentContainerStyle={styles.listContent}
           columnWrapperStyle={styles.columnWrapper}
           removeClippedSubviews={true}
@@ -419,7 +543,7 @@ export default function AlbumsScreen({ navigation }) {
         />
       )}
 
-      {/* 1. Create Album Modal with "Look in Files" or "Look in Images" */}
+      {/* 1. Simplified Create Album Modal: Choice 1 (Look in Files) + Choice 2 (Public/Private Feed) */}
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -441,130 +565,70 @@ export default function AlbumsScreen({ navigation }) {
               accessibilityLabel="Album name input"
             />
 
-            {/* Source Mode Toggle: Look in Images vs Look in Files */}
-            <View style={styles.sourceSelectorRow}>
+            {/* Choice 1: Look in Files */}
+            <TouchableOpacity
+              style={styles.lookInFilesBtn}
+              onPress={handleLookInFiles}
+              accessible={true}
+              accessibilityRole="button"
+              accessibilityLabel="Look in Files"
+            >
+              <Text style={styles.lookInFilesText}>
+                {selectedFile
+                  ? `📁 Selected: ${selectedFile.name}`
+                  : '📁 Look in Files'}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Choice 2: Visibility (Public Feed or Private Feed) */}
+            <View style={styles.visibilityRow}>
               <TouchableOpacity
                 style={[
-                  styles.sourceSelectorBtn,
-                  sourceMode === 'images' && styles.sourceSelectorBtnActive,
+                  styles.visibilityBtn,
+                  !newIsPrivate && styles.visibilityBtnActive,
                 ]}
-                onPress={() => setSourceMode('images')}
+                onPress={() => setNewIsPrivate(false)}
                 accessible={true}
                 accessibilityRole="button"
-                accessibilityLabel="Look in Images"
+                accessibilityLabel="Public Feed"
               >
                 <Text
                   style={[
-                    styles.sourceSelectorText,
-                    sourceMode === 'images' && styles.sourceSelectorTextActive,
+                    styles.visibilityText,
+                    !newIsPrivate && styles.visibilityTextActive,
                   ]}
                 >
-                  🖼️ Look in Images
+                  🌐 Public Feed
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={[
-                  styles.sourceSelectorBtn,
-                  sourceMode === 'files' && styles.sourceSelectorBtnActive,
+                  styles.visibilityBtn,
+                  newIsPrivate && styles.visibilityBtnActive,
                 ]}
-                onPress={() => setSourceMode('files')}
+                onPress={() => setNewIsPrivate(true)}
                 accessible={true}
                 accessibilityRole="button"
-                accessibilityLabel="Look in Files"
+                accessibilityLabel="Private Feed"
               >
                 <Text
                   style={[
-                    styles.sourceSelectorText,
-                    sourceMode === 'files' && styles.sourceSelectorTextActive,
+                    styles.visibilityText,
+                    newIsPrivate && styles.visibilityTextActive,
                   ]}
                 >
-                  📁 Look in Files
+                  🔒 Private Feed
                 </Text>
               </TouchableOpacity>
             </View>
-
-            {/* Selection heading */}
-            <Text style={styles.selectPhotosHeading}>
-              {sourceMode === 'images'
-                ? `select photos from gallery (${selectedPhotoIds.length} selected):`
-                : `select files from device storage (${selectedPhotoIds.length} selected):`}
-            </Text>
-
-            {/* Photos or Files Grid */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.photoPickerRow}
-            >
-              {sourceMode === 'images' ? (
-                // Images view
-                (availablePhotos.length > 0
-                  ? availablePhotos
-                  : DEFAULT_OLIVIA_WORKS
-                ).map((p) => {
-                  const isSelected = selectedPhotoIds.includes(p.id);
-                  return (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={[
-                        styles.pickerThumbWrapper,
-                        isSelected && styles.pickerThumbSelected,
-                      ]}
-                      onPress={() => togglePhotoSelection(p.id)}
-                    >
-                      <Image
-                        source={{ uri: p.uri }}
-                        style={styles.pickerThumbImg}
-                      />
-                      {isSelected ? (
-                        <View style={styles.checkBadge}>
-                          <Text style={styles.checkBadgeText}>✓</Text>
-                        </View>
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })
-              ) : (
-                // Files view
-                SAMPLE_STORAGE_FILES.map((f) => {
-                  const isSelected = selectedPhotoIds.includes(f.id);
-                  return (
-                    <TouchableOpacity
-                      key={f.id}
-                      style={[
-                        styles.pickerFileWrapper,
-                        isSelected && styles.pickerFileSelected,
-                      ]}
-                      onPress={() => togglePhotoSelection(f.id)}
-                    >
-                      <Image
-                        source={{ uri: f.uri }}
-                        style={styles.pickerFileImg}
-                      />
-                      <View style={styles.pickerFileInfo}>
-                        <Text style={styles.pickerFileName} numberOfLines={1}>
-                          {f.name}
-                        </Text>
-                        <Text style={styles.pickerFileSize}>{f.size}</Text>
-                      </View>
-                      {isSelected ? (
-                        <View style={styles.checkBadge}>
-                          <Text style={styles.checkBadgeText}>✓</Text>
-                        </View>
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })
-              )}
-            </ScrollView>
 
             <View style={styles.modalRow}>
               <TouchableOpacity
                 style={[styles.modalBtn, styles.cancelBtn]}
                 onPress={() => {
                   setNewAlbumName('');
-                  setSelectedPhotoIds([]);
+                  setSelectedFile(null);
                   setModalVisible(false);
                 }}
                 accessible={true}
@@ -588,7 +652,7 @@ export default function AlbumsScreen({ navigation }) {
         </View>
       </Modal>
 
-      {/* 2. Photo Actions Modal: Edit or Fleet (Delete) */}
+      {/* 2. Manage Photo Modal: Privacy, Edit, Delete */}
       <Modal
         visible={!!managedItem}
         transparent={true}
@@ -630,6 +694,22 @@ export default function AlbumsScreen({ navigation }) {
             ) : (
               <View style={styles.manageActionsStack}>
                 <TouchableOpacity
+                  style={[styles.manageActionBtn, styles.privacyActionBtn]}
+                  onPress={handleTogglePrivacy}
+                  accessible={true}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    managedItem?.isPrivate ? 'Make public on feed' : 'Make private'
+                  }
+                >
+                  <Text style={styles.privacyActionText}>
+                    {managedItem?.isPrivate
+                      ? '🌐 Make Public Feed'
+                      : '🔒 Make Private Feed'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
                   style={[styles.manageActionBtn, styles.editActionBtn]}
                   onPress={() => setIsEditing(true)}
                   accessible={true}
@@ -670,106 +750,96 @@ export default function AlbumsScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000', // Completely black background for profile section
+    backgroundColor: '#FFD6E7',
   },
   listContent: {
     paddingBottom: 28,
-    backgroundColor: '#000000',
+    backgroundColor: '#FFD6E7',
   },
   columnWrapper: {
-    paddingHorizontal: 16,
-    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    justifyContent: 'flex-start',
+    gap: 10,
   },
   headerWrapper: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-    backgroundColor: '#000000',
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 6,
+    backgroundColor: '#FFD6E7',
   },
   headerTitle: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '900',
-    color: '#FFFFFF', // Pure white against black background
+    color: '#000000',
     letterSpacing: -0.5,
-    marginBottom: 14,
+    marginBottom: 12,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
-  // Top profile section: entire box is solid hot bubblegum pink
-  solidPinkProfileBox: {
-    backgroundColor: '#FF1493', // Entire box is solid hot pink
+  whiteProfileBox: {
+    backgroundColor: '#FFFFFF',
     borderRadius: 22,
-    padding: 16,
-    shadowColor: '#FF1493',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.5,
-    shadowRadius: 14,
-    elevation: 8,
-    marginBottom: 16,
+    padding: 14,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
+    marginBottom: 14,
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
-  avatarRound: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    overflow: 'hidden',
-    backgroundColor: '#000000',
-    marginRight: 16,
-    borderWidth: 2,
-    borderColor: '#000000',
-  },
-  avatarImg: {
-    width: '100%',
-    height: '100%',
+  avatarLightBlueCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#99E6FF', // Clean light blue circle avatar
+    marginRight: 14,
   },
   profileDetails: {
     flex: 1,
   },
   profileName: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '900',
-    color: '#000000', // Crisp black on hot pink
-    marginBottom: 4,
+    color: '#000000',
+    marginBottom: 3,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   profileBio: {
-    fontSize: 12.5,
-    color: '#111827', // Deep charcoal/black text on hot pink
-    lineHeight: 17,
-    marginBottom: 10,
+    fontSize: 12,
+    color: '#374151',
+    lineHeight: 16,
+    marginBottom: 8,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   socialRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
     flexWrap: 'wrap',
   },
-  socialBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#000000', // Black icon button on hot pink
-    justifyContent: 'center',
-    alignItems: 'center',
+  socialWordBtn: {
+    paddingVertical: 2,
   },
-  socialIcon: {
-    fontSize: 14,
-    color: '#FFFFFF',
+  socialWordText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#000000',
+    textDecorationLine: 'underline',
+    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   toolbar: {
     flexDirection: 'row',
     justifyContent: 'flex-start',
-    marginTop: 4,
   },
   actionPill: {
-    backgroundColor: '#000000', // Black action pill on hot pink
-    paddingVertical: 10,
-    paddingHorizontal: 18,
+    backgroundColor: '#000000',
+    paddingVertical: 9,
+    paddingHorizontal: 16,
     borderRadius: 12,
-    minHeight: 40,
+    minHeight: 38,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -780,33 +850,56 @@ const styles = StyleSheet.create({
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   gridCard: {
-    width: GRID_ITEM_SIZE,
-    marginBottom: 18,
+    width: '48.2%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 6,
+    marginBottom: 12,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    elevation: 2,
   },
   gridImageWrapper: {
     width: '100%',
-    height: GRID_ITEM_SIZE,
-    borderRadius: 22,
+    height: 145,
+    borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#18181B',
-    borderWidth: 1.5,
-    borderColor: '#27272A',
+    backgroundColor: '#FFF0F5',
   },
   gridImage: {
     width: '100%',
     height: '100%',
   },
+  privateLockBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  privateLockIcon: {
+    fontSize: 12,
+  },
   gridCaption: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    marginTop: 8,
-    marginBottom: 2,
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#000000',
+    marginTop: 6,
+    marginBottom: 1,
+    paddingHorizontal: 4,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   gridSubtext: {
-    fontSize: 12,
-    color: '#9CA3AF',
+    fontSize: 11,
+    color: '#6B7280',
+    paddingHorizontal: 4,
+    paddingBottom: 2,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   emptyContainer: {
@@ -814,178 +907,102 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
-    marginTop: 24,
-    backgroundColor: '#000000',
+    marginTop: 20,
+    backgroundColor: '#FFD6E7',
   },
   emptyIcon: {
-    fontSize: 44,
-    marginBottom: 10,
+    fontSize: 40,
+    marginBottom: 8,
   },
   emptyText: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#000000',
     marginBottom: 6,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   emptyHint: {
-    fontSize: 14,
-    color: '#9CA3AF',
+    fontSize: 13.5,
+    color: '#374151',
     textAlign: 'center',
-    marginBottom: 16,
-    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
-  },
-  loadSampleBtn: {
-    backgroundColor: '#FF1493',
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-  },
-  loadSampleBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 13,
+    marginBottom: 14,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 20,
   },
   modalBox: {
-    backgroundColor: '#121212',
-    borderRadius: 20,
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
     padding: 20,
-    borderWidth: 1.5,
-    borderColor: '#FF1493',
   },
   modalTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: '#000000',
     marginBottom: 14,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   input: {
     borderWidth: 1.5,
-    borderColor: '#333333',
-    borderRadius: 10,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
     padding: 12,
     fontSize: 14,
-    marginBottom: 14,
-    color: '#FFFFFF',
-    backgroundColor: '#1A1A1A',
+    marginBottom: 12,
+    color: '#000000',
+    backgroundColor: '#F9FAFB',
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
-  sourceSelectorRow: {
+  lookInFilesBtn: {
+    backgroundColor: '#FFD6E7',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  lookInFilesText: {
+    color: '#000000',
+    fontWeight: '800',
+    fontSize: 13.5,
+    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
+  },
+  visibilityRow: {
     flexDirection: 'row',
     gap: 10,
-    marginBottom: 14,
+    marginBottom: 16,
   },
-  sourceSelectorBtn: {
+  visibilityBtn: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: '#1E1E1E',
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#F3F4F6',
     borderWidth: 1.5,
-    borderColor: '#333333',
+    borderColor: '#E5E7EB',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sourceSelectorBtnActive: {
-    borderColor: '#FF1493',
-    backgroundColor: 'rgba(255, 20, 147, 0.15)',
+  visibilityBtnActive: {
+    borderColor: '#000000',
+    backgroundColor: '#FFD6E7',
   },
-  sourceSelectorText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
-  },
-  sourceSelectorTextActive: {
-    color: '#FF1493',
-  },
-  selectPhotosHeading: {
+  visibilityText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#D1D5DB',
-    marginBottom: 8,
+    color: '#6B7280',
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
-  photoPickerRow: {
-    flexDirection: 'row',
-    marginBottom: 18,
-    maxHeight: 88,
-  },
-  pickerThumbWrapper: {
-    width: 68,
-    height: 68,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginRight: 10,
-    borderWidth: 2,
-    borderColor: '#333333',
-  },
-  pickerThumbSelected: {
-    borderColor: '#FF1493',
-    borderWidth: 3,
-  },
-  pickerThumbImg: {
-    width: '100%',
-    height: '100%',
-  },
-  pickerFileWrapper: {
-    width: 96,
-    height: 68,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginRight: 10,
-    borderWidth: 2,
-    borderColor: '#333333',
-    backgroundColor: '#1C1C1E',
-    padding: 6,
-    justifyContent: 'space-between',
-  },
-  pickerFileSelected: {
-    borderColor: '#FF1493',
-    borderWidth: 2.5,
-  },
-  pickerFileImg: {
-    width: '100%',
-    height: 32,
-    borderRadius: 6,
-  },
-  pickerFileInfo: {
-    marginTop: 2,
-  },
-  pickerFileName: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
-  },
-  pickerFileSize: {
-    fontSize: 8.5,
-    color: '#9CA3AF',
-    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
-  },
-  checkBadge: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    backgroundColor: '#FF1493',
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '900',
+  visibilityTextActive: {
+    color: '#000000',
+    fontWeight: '800',
   },
   modalRow: {
     flexDirection: 'row',
@@ -1002,15 +1019,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelBtn: {
-    backgroundColor: '#27272A',
+    backgroundColor: '#F3F4F6',
   },
   cancelBtnText: {
-    color: '#FFFFFF',
+    color: '#000000',
     fontWeight: '700',
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   confirmBtn: {
-    backgroundColor: '#FF1493',
+    backgroundColor: '#000000',
   },
   confirmBtnText: {
     color: '#FFFFFF',
@@ -1018,29 +1035,29 @@ const styles = StyleSheet.create({
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   manageBox: {
-    backgroundColor: '#121212',
-    borderRadius: 24,
-    padding: 22,
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 20,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#FF1493',
   },
   manageTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: '#000000',
     marginBottom: 4,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   manageSubtitle: {
-    fontSize: 14,
-    color: '#9CA3AF',
-    marginBottom: 18,
+    fontSize: 13.5,
+    color: '#6B7280',
+    marginBottom: 16,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   manageActionsStack: {
     width: '100%',
-    gap: 12,
+    gap: 10,
   },
   manageActionBtn: {
     width: '100%',
@@ -1050,8 +1067,17 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
+  privacyActionBtn: {
+    backgroundColor: '#FFD6E7',
+  },
+  privacyActionText: {
+    color: '#000000',
+    fontWeight: '800',
+    fontSize: 14,
+    fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
+  },
   editActionBtn: {
-    backgroundColor: '#27272A',
+    backgroundColor: '#000000',
   },
   editActionText: {
     color: '#FFFFFF',
@@ -1060,7 +1086,7 @@ const styles = StyleSheet.create({
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   fleetActionBtn: {
-    backgroundColor: '#EF4444',
+    backgroundColor: '#E60023',
   },
   fleetActionText: {
     color: '#FFFFFF',
@@ -1073,13 +1099,13 @@ const styles = StyleSheet.create({
   },
   editInput: {
     borderWidth: 1.5,
-    borderColor: '#333333',
+    borderColor: '#E5E7EB',
     borderRadius: 12,
     padding: 12,
     fontSize: 14,
     marginBottom: 14,
-    color: '#FFFFFF',
-    backgroundColor: '#1A1A1A',
+    color: '#000000',
+    backgroundColor: '#F9FAFB',
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   editBtnRow: {

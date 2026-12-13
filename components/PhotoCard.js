@@ -1,14 +1,12 @@
 /**
- * PhotoCard Component - Nailify Full-Card Colored Aura Gradient Box
+ * PhotoCard Component - Nailify White Pinterest Pin Card
  *
  * Requirements:
- * - App background is completely black
- * - The ENTIRE card (both the nail photo and description) is a single colored box
- * - Colored boxes have luminous aura gradients with the requested colors:
- *   Electric Blue, Hot Pink, Acid Lime, Digital Violet, Light Pink, Light Blue, Light Yellow
- * - Same colors are never next to each other
- * - Black icons, heart like toggle (🖤 -> ❤️), clickable randomizer description,
- *   clickable author profile, and clickable comment trigger.
+ * - Pure white (#FFFFFF) bubble on light pink background
+ * - Frameless image fitted edge-to-edge to its exact natural aspect ratio ("fits like a glove")
+ * - Medium-sized author name larger than description text, no emojis
+ * - Static description (does not change when clicked)
+ * - Side-by-side pink buttons labeled "like" and "comment" (no heart/comment emojis)
  */
 
 import React, { memo, useState, useCallback } from 'react';
@@ -21,82 +19,8 @@ import {
   Platform,
 } from 'react-native';
 
-// Aura gradient palettes requested by user (never same next to each other)
-export const AURA_PALETTES = [
-  {
-    name: 'electric-blue',
-    primary: '#00E5FF',
-    glow1: '#70D6FF',
-    glow2: '#8A2BE2',
-    textColor: '#000000',
-    subTextColor: '#111827',
-  },
-  {
-    name: 'hot-pink',
-    primary: '#FF1493',
-    glow1: '#FF69B4',
-    glow2: '#CCFF00',
-    textColor: '#FFFFFF',
-    subTextColor: '#F3F4F6',
-  },
-  {
-    name: 'acid-lime',
-    primary: '#CCFF00',
-    glow1: '#00E5FF',
-    glow2: '#FFE66D',
-    textColor: '#000000',
-    subTextColor: '#111827',
-  },
-  {
-    name: 'digital-violet',
-    primary: '#8A2BE2',
-    glow1: '#A855F7',
-    glow2: '#FF1493',
-    textColor: '#FFFFFF',
-    subTextColor: '#F3F4F6',
-  },
-  {
-    name: 'light-pink',
-    primary: '#FFB6C1',
-    glow1: '#FF1493',
-    glow2: '#FFE66D',
-    textColor: '#000000',
-    subTextColor: '#1F2937',
-  },
-  {
-    name: 'light-blue',
-    primary: '#70D6FF',
-    glow1: '#00E5FF',
-    glow2: '#CCFF00',
-    textColor: '#000000',
-    subTextColor: '#111827',
-  },
-  {
-    name: 'light-yellow',
-    primary: '#FFE66D',
-    glow1: '#CCFF00',
-    glow2: '#FF69B4',
-    textColor: '#000000',
-    subTextColor: '#1F2937',
-  },
-];
-
-// Fallback for tests referencing NAIL_PALETTE
-export const NAIL_PALETTE = AURA_PALETTES.map((p) => p.primary);
-
-// Random nail descriptions pool
-export const RANDOM_DESCRIPTIONS = [
-  'Hand-sculpted 3D chrome gel extensions with celestial charms.',
-  'Retro pastel swirls finished with high-gloss mirror topcoat.',
-  'Velvet magnetic cat-eye polish with iridescent micro-glitter.',
-  'Cyberpunk neon negative space lines on black stiletto tips.',
-  'Airbrushed ombré aura gradient with diamond crystal accents.',
-  'Y2K metallic bubble charms on sheer milky white almond nails.',
-  'French tip illusion with hand-painted micro-florals and pearls.',
-  'Glazed donut chrome sheen with holographic fairy dust glow.',
-  'Spooky minimalist line-art sealed under matte protective glaze.',
-  'Abstract jelly pop accents with sculpted clear water droplets.',
-];
+// Kept exported for compatibility with existing imports/tests
+export const NAIL_PALETTE = ['#FFFFFF'];
 
 const PhotoCard = memo(({
   photo,
@@ -110,16 +34,11 @@ const PhotoCard = memo(({
 
   const [liked, setLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(currentPhoto?.likes || 14);
-  const [description, setDescription] = useState(
-    currentPhoto?.description || 'Hand-sculpted 3D chrome gel extensions.'
+  const [imageAspectRatio, setImageAspectRatio] = useState(
+    currentPhoto?.aspectRatio || 0.85
   );
 
-  // Deterministic non-adjacent aura palette
-  const palette = AURA_PALETTES[index % AURA_PALETTES.length];
-  const textColor = palette.textColor;
-  const subTextColor = palette.subTextColor;
-
-  // Toggle like heart
+  // Toggle like state
   const handleLike = useCallback(() => {
     setLiked((prev) => {
       const next = !prev;
@@ -128,139 +47,106 @@ const PhotoCard = memo(({
     });
   }, []);
 
-  // Shuffle random description when clicked
-  const handleRandomizeDescription = useCallback(() => {
-    const nextDesc =
-      RANDOM_DESCRIPTIONS[Math.floor(Math.random() * RANDOM_DESCRIPTIONS.length)];
-    setDescription(nextDesc);
+  // Fit the image container directly to the loaded image's natural aspect ratio
+  const handleImageLoad = useCallback((event) => {
+    const source = event?.nativeEvent?.source;
+    if (source?.width && source?.height) {
+      const ratio = source.width / source.height;
+      setImageAspectRatio(Math.min(Math.max(ratio, 0.5), 1.8));
+    }
   }, []);
 
   if (!currentPhoto) return null;
 
-  return (
-    <View
-      style={[
-        styles.cardContainer,
-        { backgroundColor: palette.primary },
-        Platform.OS === 'web' && {
-          backgroundImage: `linear-gradient(135deg, ${palette.primary} 0%, ${palette.glow1} 50%, ${palette.glow2} 100%)`,
-        },
-      ]}
-    >
-      {/* Internal aura gradient layers */}
-      <View
-        style={[
-          styles.auraOrb1,
-          { backgroundColor: palette.glow1 },
-        ]}
-      />
-      <View
-        style={[
-          styles.auraOrb2,
-          { backgroundColor: palette.glow2 },
-        ]}
-      />
+  const authorName = currentPhoto.author || 'Jessica Lee';
+  const descriptionText =
+    currentPhoto.description || 'Handcrafted nail art design.';
+  const rawUri = currentPhoto.thumbnailUri || currentPhoto.uri;
+  const resolvedSource =
+    currentPhoto.imageSource ||
+    (typeof rawUri === 'string' ? { uri: rawUri } : rawUri);
 
-      {/* Row containing nail image and description inside the colored box */}
-      <View style={styles.cardContentRow}>
-        {/* Left: Nail Image */}
+  return (
+    <View style={styles.cardContainer}>
+      {/* Top: Frameless edge-to-edge nail image fitted like a glove */}
+      <TouchableOpacity
+        style={[styles.imageWrapper, { aspectRatio: imageAspectRatio }]}
+        onPress={() => onPress && onPress(currentPhoto)}
+        activeOpacity={0.88}
+        accessible={true}
+        accessibilityRole="button"
+        accessibilityLabel={`View full size of ${currentPhoto.title || 'Nail Art'}`}
+      >
+        <Image
+          source={resolvedSource}
+          style={styles.photo}
+          resizeMode="cover"
+          resizeMethod="resize"
+          fadeDuration={0}
+          onLoad={handleImageLoad}
+        />
+      </TouchableOpacity>
+
+      {/* Bottom: White bubble details */}
+      <View style={styles.infoSection}>
+        {/* Author Name (medium size, larger than description) */}
         <TouchableOpacity
-          style={styles.imageWrapper}
-          onPress={() => onPress && onPress(currentPhoto)}
-          activeOpacity={0.85}
+          style={styles.authorRow}
+          onPress={() => onAuthorPress && onAuthorPress(currentPhoto)}
           accessible={true}
           accessibilityRole="button"
-          accessibilityLabel={`View full size of ${currentPhoto.title || 'Nail Art'}`}
+          accessibilityLabel={`View profile of ${authorName}`}
         >
-          <Image
-            source={{ uri: currentPhoto.thumbnailUri || currentPhoto.uri }}
-            style={styles.photo}
-            resizeMode="cover"
-          />
+          <Text style={styles.authorName} numberOfLines={1}>
+            {authorName}
+          </Text>
         </TouchableOpacity>
 
-        {/* Right: Author, Title, Description, and Actions */}
-        <View style={styles.infoSection}>
-          {/* Author / Profile Row */}
+        {/* Title */}
+        <TouchableOpacity
+          onPress={() => onPress && onPress(currentPhoto)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.title} numberOfLines={1}>
+            {currentPhoto.title || 'Disco Nails'}
+          </Text>
+        </TouchableOpacity>
+
+        {/* Static Description */}
+        <Text style={styles.description} numberOfLines={2}>
+          {descriptionText}
+        </Text>
+
+        {/* Actions row: Pink buttons labeled "like" and "comment" side by side */}
+        <View style={styles.actionsRow}>
           <TouchableOpacity
-            style={styles.authorRow}
-            onPress={() => onAuthorPress && onAuthorPress(currentPhoto)}
+            style={[styles.pinkActionBtn, liked && styles.pinkActionBtnLiked]}
+            onPress={handleLike}
             accessible={true}
             accessibilityRole="button"
-            accessibilityLabel={`View profile of ${currentPhoto.author || 'Jessica Lee'}`}
+            accessibilityLabel={`Like button, ${likeCount} likes`}
           >
-            <View style={[styles.avatarCircle, { borderColor: textColor }]}>
-              <Text style={[styles.avatarPersonIcon, { color: textColor }]}>👤</Text>
-            </View>
             <Text
-              style={[styles.authorName, { color: textColor }]}
-              numberOfLines={1}
+              style={[
+                styles.pinkActionText,
+                liked && styles.pinkActionTextLiked,
+              ]}
             >
-              {currentPhoto.author || 'Jessica Lee'}
+              {liked ? `liked ${likeCount}` : `like ${likeCount}`}
             </Text>
           </TouchableOpacity>
 
-          {/* Title */}
           <TouchableOpacity
-            onPress={() => onPress && onPress(currentPhoto)}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[styles.title, { color: textColor }]}
-              numberOfLines={1}
-            >
-              {currentPhoto.title || 'Disco Nails'}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Description: Randomizes on click */}
-          <TouchableOpacity
-            onPress={handleRandomizeDescription}
-            activeOpacity={0.7}
+            style={styles.pinkActionBtn}
+            onPress={() => onCommentPress && onCommentPress(currentPhoto)}
             accessible={true}
             accessibilityRole="button"
-            accessibilityLabel="Shuffle description"
+            accessibilityLabel="Add comment"
           >
-            <Text
-              style={[styles.description, { color: subTextColor }]}
-              numberOfLines={2}
-            >
-              {description}
+            <Text style={styles.pinkActionText}>
+              {`comment ${currentPhoto.comments || 2}`}
             </Text>
           </TouchableOpacity>
-
-          {/* Actions row: Comment & Like Heart */}
-          <View style={styles.actionsRow}>
-            {/* Comment button */}
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={() => onCommentPress && onCommentPress(currentPhoto)}
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel="Add comment"
-            >
-              <Text style={[styles.blackIcon, { color: textColor }]}>💬</Text>
-              <Text style={[styles.actionCount, { color: textColor }]}>
-                {currentPhoto.comments || 2}
-              </Text>
-            </TouchableOpacity>
-
-            {/* Like Heart button: black heart unliked, colored heart when liked */}
-            <TouchableOpacity
-              style={styles.actionBtn}
-              onPress={handleLike}
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel={`Like button, ${likeCount} likes`}
-            >
-              <Text style={styles.heartIcon}>
-                {liked ? '❤️' : '🖤'}
-              </Text>
-              <Text style={[styles.actionCount, { color: textColor }]}>
-                {likeCount}
-              </Text>
-            </TouchableOpacity>
-          </View>
         </View>
       </View>
     </View>
@@ -271,120 +157,85 @@ PhotoCard.displayName = 'PhotoCard';
 
 const styles = StyleSheet.create({
   cardContainer: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 24,
-    padding: 14,
-    overflow: 'hidden',
+    width: '100%',
+    backgroundColor: '#FFFFFF', // Pure white bubble
+    borderRadius: 20,
+    overflow: 'hidden', // Clips top image corners seamlessly with zero frame
+    marginBottom: 14,
     shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
     shadowRadius: 8,
-    elevation: 4,
-  },
-  // Luminous aura gradient glows inside the box
-  auraOrb1: {
-    position: 'absolute',
-    top: -20,
-    right: -20,
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    opacity: 0.55,
-  },
-  auraOrb2: {
-    position: 'absolute',
-    bottom: -30,
-    left: 40,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    opacity: 0.45,
-  },
-  cardContentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    elevation: 3,
   },
   imageWrapper: {
-    width: 122,
-    height: 122,
-    borderRadius: 20,
+    width: '100%',
     overflow: 'hidden',
-    backgroundColor: '#000000',
-    borderWidth: 2,
-    borderColor: 'rgba(0, 0, 0, 0.4)',
   },
   photo: {
     width: '100%',
     height: '100%',
   },
   infoSection: {
-    flex: 1,
-    marginLeft: 14,
-    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 10,
   },
   authorRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 4,
-  },
-  avatarCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 6,
-    backgroundColor: 'rgba(0, 0, 0, 0.08)',
-  },
-  avatarPersonIcon: {
-    fontSize: 11,
+    marginBottom: 2,
   },
   authorName: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 14, // Medium size, larger than description
+    fontWeight: '600',
+    color: '#000000',
     letterSpacing: -0.2,
+    flex: 1,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   title: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '900',
+    color: '#000000',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: 2,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   description: {
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 11, // Smaller than author name
+    lineHeight: 15,
+    color: '#374151',
     marginBottom: 8,
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    justifyContent: 'flex-start', // Side by side
+    gap: 8,
+    flexWrap: 'wrap',
   },
-  actionBtn: {
-    flexDirection: 'row',
+  pinkActionBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    borderRadius: 14,
+    backgroundColor: '#FFD6E7', // Soft pink button
+    justifyContent: 'center',
     alignItems: 'center',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 8,
-    backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
-  blackIcon: {
-    fontSize: 14,
-    marginRight: 4,
+  pinkActionBtnLiked: {
+    backgroundColor: '#FF1493', // Hot pink when liked
   },
-  heartIcon: {
-    fontSize: 14,
-    marginRight: 4,
-  },
-  actionCount: {
-    fontSize: 12,
+  pinkActionText: {
+    fontSize: 11.5,
     fontWeight: '800',
+    color: '#000000',
+    textTransform: 'lowercase',
     fontFamily: Platform.select({ ios: 'Arial', android: 'sans-serif', default: 'Arial' }),
+  },
+  pinkActionTextLiked: {
+    color: '#FFFFFF',
   },
 });
 
